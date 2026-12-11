@@ -76,28 +76,46 @@ const MOTIVATIONAL_QUOTES = [
   "وراء كل إنجاز صبر واجتهاد.",
 ];
 const QUOTE_DECK_KEY = (sessionId: string) => "fcds-final-quotes:" + sessionId + ":v1";
-const COMMUNITY_ISSUES_NAMES = new Set([
+const EIGHT_SUBJECT_EXCEPTION_NAMES = [
+  // Non-credit university requirements and alternatives.
   "community issues",
-  "community issue / societal issues",
+  "community issue societal issues",
   "societal issues",
-]);
+  "issues community",
+  "math 0",
+  "maths 0",
+  "mathematics 0",
+  "human rights and anti corruption",
+  "community service and environmental development",
+  "military education",
+  "national education",
+  // Arabic course-name variants used in university schedules.
+  "التربية العسكرية",
+  "التربية الوطنية",
+];
 
-function isCommunityIssuesSubject(courseName: string) {
-  const normalized = courseName
+function normalizeSubjectName(value: string) {
+  return value
     .toLowerCase()
+    .normalize("NFKC")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
     .trim()
-    .replace(/\s*\/\s*/g, " / ")
     .replace(/\s+/g, " ");
-  return COMMUNITY_ISSUES_NAMES.has(normalized);
+}
+
+function isEightSubjectException(courseName: string) {
+  const normalized = normalizeSubjectName(courseName);
+  return EIGHT_SUBJECT_EXCEPTION_NAMES.some((name) =>
+    normalized.includes(normalizeSubjectName(name))
+  );
 }
 
 function getSelectionLimit(selectedIds: string[], exams: FinalExam[]) {
-  const includesCommunityIssues = exams.some(
-    (exam) => selectedIds.includes(exam.id) && isCommunityIssuesSubject(exam.courseName)
+  const includesNonCreditSubject = exams.some(
+    (exam) => selectedIds.includes(exam.id) && isEightSubjectException(exam.courseName)
   );
-  return includesCommunityIssues ? 8 : 7;
+  return includesNonCreditSubject ? 8 : 7;
 }
-
 
 // Draw from a shuffled deck: every quote is used once before the deck reshuffles.
 function getNextMotivationalQuote(sessionId: string, currentQuote: string) {
