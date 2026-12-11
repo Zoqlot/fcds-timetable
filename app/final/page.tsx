@@ -60,7 +60,7 @@ export default async function FinalPage() {
       // UI surface and the exported timetable consistently show the new name.
       courseName: (() => {
         const name = subject.course_name ?? "Unnamed subject";
-        return /societal\\s+issues?/i.test(name) || /community\\s+issues?/i.test(name)
+        return /societal\s+issues?/i.test(name) || /community\s+issues?/i.test(name)
           ? "Community Issues"
           : name;
       })(),
