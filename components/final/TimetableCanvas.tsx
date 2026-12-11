@@ -246,121 +246,169 @@ function renderCanvas(
 
   const drawTimetable = () => {
     if (!ordered.length) return;
-    const toDate = (value: string) => {
-      const [year, month, day] = value.split("-").map(Number);
-      return new Date(Date.UTC(year, month - 1, day));
-    };
-    const first = toDate(ordered[0].date);
-    const last = toDate(ordered[ordered.length - 1].date);
-    const dates: string[] = [];
-    for (const d = new Date(first); d <= last; d.setUTCDate(d.getUTCDate() + 1)) dates.push(d.toISOString().slice(0, 10));
-    const slots = Array.from(new Map<string, { start: string; end: string }>(ordered.map((e) => [e.startTime + "|" + e.endTime, { start: e.startTime, end: e.endTime }] as const)).values())
-      .sort((a, b) => a.start.localeCompare(b.start));
+
+    // Only render dates that contain at least one selected exam. This keeps
+    // long gaps between exam days from filling the page with empty rows.
+    const dates = Array.from(new Set(ordered.map((exam) => exam.date))).sort();
+    const examsByDate = new Map<string, FinalExam[]>();
+    dates.forEach((date) => examsByDate.set(date, ordered.filter((exam) => exam.date === date)));
+
+    const slots = Array.from(
+      new Map<string, { start: string; end: string }>(
+        ordered.map((exam) => [
+          exam.startTime + "|" + exam.endTime,
+          { start: exam.startTime, end: exam.endTime },
+        ] as const)
+      ).values()
+    ).sort((a, b) => a.start.localeCompare(b.start));
+
     const clock = (value: string) => {
       const [hh, mm] = value.split(":").map(Number);
       return (hh % 12 || 12) + (mm ? ":" + String(mm).padStart(2, "0") : "") + (hh >= 12 ? " PM" : " AM");
     };
-    const headerH = Math.max(54, Math.min(78, availableH * 0.12));
-    const dayW = Math.max(112, Math.min(174, contentW * 0.17));
-    const gridX = margin + dayW + 8;
-    const gridW = contentW - dayW - 8;
-    const colGap = 7;
+    const toDate = (value: string) => {
+      const [year, month, day] = value.split("-").map(Number);
+      return new Date(Date.UTC(year, month - 1, day));
+    };
+
+    const headerH = Math.max(66, Math.min(86, availableH * 0.105));
+    const dayW = Math.max(142, Math.min(196, contentW * 0.19));
+    const gridX = margin + dayW + 10;
+    const gridW = contentW - dayW - 10;
+    const colGap = 9;
     const slotW = (gridW - colGap * Math.max(0, slots.length - 1)) / Math.max(1, slots.length);
-    const rowGap = 7;
-    const rowH = (availableH - headerH - rowGap * Math.max(0, dates.length - 1)) / dates.length;
+
+    // Give each exam day a generous row, while avoiding oversized rows when
+    // only one or two dates are selected. Center shorter schedules vertically.
+    const rowGap = Math.max(10, Math.min(16, availableH * 0.012));
+    const maxRowH = Math.min(158, availableH * 0.24);
+    const minRowH = Math.min(88, maxRowH);
+    const availableForRows = availableH - headerH - rowGap * Math.max(0, dates.length - 1);
+    const rowH = Math.max(minRowH, Math.min(maxRowH, availableForRows / dates.length));
+    const tableH = headerH + dates.length * rowH + rowGap * Math.max(0, dates.length - 1);
+    const tableTop = top + Math.max(0, (availableH - tableH) / 2);
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = c.secondaryText;
-    ctx.font = "700 13px " + settings.fontFamily;
-    ctx.fillText("DAY / DATE", margin + dayW / 2, top + headerH / 2);
-    slots.forEach((slot, i) => {
-      const x = gridX + i * (slotW + colGap);
-      roundedRect(ctx, x, top, slotW, headerH, 15);
+    ctx.font = "700 15px " + settings.fontFamily;
+    ctx.fillText("DAY / DATE", margin + dayW / 2, tableTop + headerH / 2);
+
+    slots.forEach((slot, index) => {
+      const x = gridX + index * (slotW + colGap);
+      roundedRect(ctx, x, tableTop, slotW, headerH, 16);
       ctx.fillStyle = c.accent;
       ctx.fill();
       ctx.fillStyle = "#FFFFFF";
-      ctx.font = "700 11px " + settings.fontFamily;
-      ctx.fillText("PERIOD " + (i + 1), x + slotW / 2, top + headerH * 0.32);
-      ctx.font = "700 " + Math.max(14, Math.min(21, settings.timeSize)) + "px " + settings.fontFamily;
-      ctx.fillText(clock(slot.start) + " – " + clock(slot.end), x + slotW / 2, top + headerH * 0.68, slotW - 8);
+      ctx.font = "700 13px " + settings.fontFamily;
+      ctx.fillText("PERIOD " + (index + 1), x + slotW / 2, tableTop + headerH * 0.30);
+      ctx.font = "700 " + Math.max(17, Math.min(24, settings.timeSize + 2)) + "px " + settings.fontFamily;
+      ctx.fillText(clock(slot.start) + " – " + clock(slot.end), x + slotW / 2, tableTop + headerH * 0.68, slotW - 12);
     });
 
-    dates.forEach((date, ri) => {
-      const y = top + headerH + ri * (rowH + rowGap);
+    dates.forEach((date, rowIndex) => {
+      const y = tableTop + headerH + rowIndex * (rowH + rowGap);
       const dt = toDate(date);
-      roundedRect(ctx, margin, y, dayW, rowH, 15);
+      const weekday = new Intl.DateTimeFormat("en", {
+        weekday: "long",
+        timeZone: "UTC",
+      }).format(dt);
+      const dateText = new Intl.DateTimeFormat("en", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(dt);
+
+      roundedRect(ctx, margin, y, dayW, rowH, 16);
       ctx.fillStyle = c.header;
       ctx.fill();
+
       ctx.fillStyle = c.title;
-      ctx.font = "700 " + Math.max(13, Math.min(19, settings.dateSize)) + "px " + settings.fontFamily;
+      ctx.font = "700 " + Math.max(17, Math.min(23, Math.min(settings.dateSize + 3, rowH * 0.2))) + "px " + settings.fontFamily;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.fillText(new Intl.DateTimeFormat("en", { weekday: "long", timeZone: "UTC" }).format(dt), margin + dayW / 2, y + rowH * 0.43, dayW - 8);
-      ctx.fillStyle = c.secondaryText;
-      ctx.font = "500 " + Math.max(10, Math.min(14, settings.dateSize - 5)) + "px " + settings.fontFamily;
-      ctx.fillText(new Intl.DateTimeFormat("en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(dt), margin + dayW / 2, y + rowH * 0.68, dayW - 8);
+      ctx.fillText(weekday, margin + dayW / 2, y + rowH * 0.42, dayW - 12);
 
-      const dayExams = ordered.filter((e) => e.date === date);
-      slots.forEach((slot, si) => {
-        const x = gridX + si * (slotW + colGap);
-        const matches = dayExams.filter((e) => e.startTime === slot.start && e.endTime === slot.end);
+      ctx.fillStyle = c.secondaryText;
+      ctx.font = "600 " + Math.max(13, Math.min(17, rowH * 0.14)) + "px " + settings.fontFamily;
+      ctx.fillText(dateText, margin + dayW / 2, y + rowH * 0.68, dayW - 12);
+
+      const dayExams = examsByDate.get(date) ?? [];
+      slots.forEach((slot, slotIndex) => {
+        const x = gridX + slotIndex * (slotW + colGap);
+        const matches = dayExams.filter(
+          (exam) => exam.startTime === slot.start && exam.endTime === slot.end
+        );
+
+        // A lightly outlined cell preserves the period grid without adding
+        // misleading empty-day rows or "NO EXAMS" labels.
         ctx.save();
         ctx.setLineDash([5, 5]);
         ctx.strokeStyle = c.border;
         ctx.lineWidth = 1.5;
-        roundedRect(ctx, x, y, slotW, rowH, 13);
+        roundedRect(ctx, x, y, slotW, rowH, 14);
         ctx.stroke();
         ctx.restore();
+
         if (!matches.length) return;
+
         const inset = 8;
-        const innerGap = 5;
+        const innerGap = 6;
         const cardH = (rowH - inset * 2 - innerGap * (matches.length - 1)) / matches.length;
-        matches.forEach((exam, ei) => {
-          const cy = y + inset + ei * (cardH + innerGap);
-          roundedRect(ctx, x, cy, slotW, cardH, 12);
+
+        matches.forEach((exam, examIndex) => {
+          const cardY = y + inset + examIndex * (cardH + innerGap);
+          roundedRect(ctx, x + 3, cardY, slotW - 6, cardH, 13);
           ctx.fillStyle = c.card;
           ctx.fill();
-          const chipSize = Math.max(9, Math.min(12, settings.dateSize - 7));
-          const chip = dayLabel(exam.date, { day: "numeric", month: "short" }).toUpperCase();
-          ctx.font = "700 " + chipSize + "px " + settings.fontFamily;
-          const chipW = Math.min(slotW - 16, ctx.measureText(chip).width + 14);
-          roundedRect(ctx, x + 8, cy + 7, chipW, chipSize + 8, 8);
+
+          // A small accent rail gives each exam card a clear visual anchor.
+          ctx.save();
+          roundedRect(ctx, x + 3, cardY, slotW - 6, cardH, 13);
+          ctx.clip();
           ctx.fillStyle = c.accent;
-          ctx.fill();
-          ctx.fillStyle = "#FFFFFF";
-          ctx.textAlign = "left";
-          ctx.textBaseline = "top";
-          ctx.fillText(chip, x + 15, cy + 11);
-          const courseSize = Math.max(11, Math.min(settings.courseSize, cardH * 0.22));
-          drawText(ctx, exam.courseName, x + 9, cy + chipSize + 21, slotW - 18,
-            "700 " + courseSize + "px " + settings.fontFamily, c.cardText, "left", 2, 1.12);
-          const timeSize = Math.max(9, Math.min(settings.timeSize - 5, cardH * 0.15));
-          const badgeY = cy + cardH - timeSize - 13;
-          roundedRect(ctx, x + 8, badgeY, slotW - 16, timeSize + 9, 8);
+          ctx.fillRect(x + 3, cardY, 5, cardH);
+          ctx.restore();
+
+          const timeFont = Math.max(10, Math.min(18, settings.timeSize, cardH * 0.17));
+          const badgeH = timeFont + 10;
+          const badgeY = cardY + cardH - badgeH - 7;
+          const courseY = cardY + 10;
+          const courseAreaH = Math.max(12, badgeY - courseY - 5);
+          const courseFont = Math.max(12, Math.min(32, settings.courseSize + 2, courseAreaH / 2.25));
+          const maxCourseLines = Math.max(1, Math.min(2, Math.floor(courseAreaH / (courseFont * 1.12))));
+
+          drawText(
+            ctx,
+            exam.courseName,
+            x + 19,
+            courseY,
+            slotW - 34,
+            "700 " + courseFont + "px " + settings.fontFamily,
+            c.cardText,
+            "left",
+            maxCourseLines,
+            1.12
+          );
+
+          const badgeX = x + 16;
+          const badgeW = slotW - 28;
+          roundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 9);
           ctx.fillStyle = c.timeBadge;
           ctx.fill();
           ctx.fillStyle = c.timeText;
-          ctx.font = "600 " + timeSize + "px " + settings.fontFamily;
+          ctx.font = "700 " + timeFont + "px " + settings.fontFamily;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
-          ctx.fillText(clock(exam.startTime) + " – " + clock(exam.endTime), x + slotW / 2, badgeY + (timeSize + 9) / 2, slotW - 24);
+          ctx.fillText(
+            clock(exam.startTime) + " – " + clock(exam.endTime),
+            badgeX + badgeW / 2,
+            badgeY + badgeH / 2,
+            badgeW - 12
+          );
         });
       });
-      if (!dayExams.length) {
-        ctx.save();
-        ctx.fillStyle = c.header;
-        ctx.globalAlpha = 0.35;
-        roundedRect(ctx, gridX, y, gridW, rowH, 13);
-        ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = c.secondaryText;
-        ctx.font = "700 15px " + settings.fontFamily;
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("NO EXAMS", gridX + gridW / 2, y + rowH / 2);
-        ctx.restore();
-      }
     });
   };
 
