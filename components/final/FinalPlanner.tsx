@@ -86,8 +86,8 @@ function isCommunityIssuesSubject(courseName: string) {
   const normalized = courseName
     .toLowerCase()
     .trim()
-    .replace(/\\s*\\/\\s*/g, " / ")
-    .replace(/\\s+/g, " ");
+    .replace(/\s*\/\s*/g, " / ")
+    .replace(/\s+/g, " ");
   return COMMUNITY_ISSUES_NAMES.has(normalized);
 }
 
