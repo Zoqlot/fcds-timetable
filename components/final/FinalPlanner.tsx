@@ -76,6 +76,28 @@ const MOTIVATIONAL_QUOTES = [
   "وراء كل إنجاز صبر واجتهاد.",
 ];
 const QUOTE_DECK_KEY = (sessionId: string) => "fcds-final-quotes:" + sessionId + ":v1";
+const COMMUNITY_ISSUES_NAMES = new Set([
+  "community issues",
+  "community issue / societal issues",
+  "societal issues",
+]);
+
+function isCommunityIssuesSubject(courseName: string) {
+  const normalized = courseName
+    .toLowerCase()
+    .trim()
+    .replace(/\\s*\\/\\s*/g, " / ")
+    .replace(/\\s+/g, " ");
+  return COMMUNITY_ISSUES_NAMES.has(normalized);
+}
+
+function getSelectionLimit(selectedIds: string[], exams: FinalExam[]) {
+  const includesCommunityIssues = exams.some(
+    (exam) => selectedIds.includes(exam.id) && isCommunityIssuesSubject(exam.courseName)
+  );
+  return includesCommunityIssues ? 8 : 7;
+}
+
 
 // Draw from a shuffled deck: every quote is used once before the deck reshuffles.
 function getNextMotivationalQuote(sessionId: string, currentQuote: string) {
@@ -145,13 +167,14 @@ export default function FinalPlanner({ sessionId, sessionName, exams }: Props) {
     const saved = loadPreferences(sessionId);
     setFooter(getNextMotivationalQuote(sessionId, "Small steps every day lead to big results."));
     if (saved) {
-      setSelectedIds((saved.selectedExamIds ?? []).slice(0, 7));
+      const savedIds = saved.selectedExamIds ?? [];
+      setSelectedIds(savedIds.slice(0, getSelectionLimit(savedIds, exams)));
       setSettings(normalizeDesignSettings({ ...DEFAULT_SETTINGS, ...(saved.settings ?? {}), colors: { ...DEFAULT_SETTINGS.colors, ...(saved.settings?.colors ?? {}) } }));
       setTitle(saved.title ?? "MY FINAL EXAMS");
       setSubtitle(saved.subtitle ?? sessionName.toUpperCase());
     }
     setReady(true);
-  }, [sessionId, sessionName]);
+  }, [sessionId, sessionName, exams]);
 
   useEffect(() => {
     if (!ready) return;
@@ -178,6 +201,8 @@ export default function FinalPlanner({ sessionId, sessionName, exams }: Props) {
       return matchesQuery && matchesYear && matchesDay;
     }).sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime) || a.courseName.localeCompare(b.courseName));
   }, [exams, query, yearFilter, dayFilter]);
+
+  const selectedLimit = getSelectionLimit(selectedIds, exams);
 
   const update = (patch: Partial<DesignSettings>) => {
     setUndoStack((past) => [...past.slice(-24), settings]);
@@ -220,11 +245,18 @@ export default function FinalPlanner({ sessionId, sessionName, exams }: Props) {
   const toggleExam = (id: string) => {
     setSelectedIds((current) => {
       if (current.includes(id)) return current.filter((item) => item !== id);
-      if (current.length >= 7) {
-        setNotice("You can select up to 7 subjects.");
+
+      const nextIds = [...current, id];
+      const limit = getSelectionLimit(nextIds, exams);
+      if (nextIds.length > limit) {
+        setNotice(
+          limit === 7
+            ? "You can select up to 7 subjects. Include Community Issues to unlock an eighth selection."
+            : "You can select up to 8 subjects when Community Issues is included."
+        );
         return current;
       }
-      return [...current, id];
+      return nextIds;
     });
   };
   const exportJpg = async () => {
@@ -458,13 +490,22 @@ export default function FinalPlanner({ sessionId, sessionName, exams }: Props) {
             </div>
 
             <div className="rounded-2xl border border-zinc-200 bg-white p-4 shadow-sm sm:p-5">
-              <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">Choose your subjects</h2><p className="mt-0.5 text-xs text-zinc-500">Choose up to 7 subjects from any academic year.</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{selectedIds.length}/7 selected</span></div>
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-bold">Choose your subjects</h2><p className="mt-0.5 text-xs text-zinc-500">Choose up to 8 subjects when Community Issues is included; otherwise, the limit is 7.</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-bold text-violet-700">{selectedIds.length}/{selectedLimit} selected</span></div>
               <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_145px_180px]">
                 <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-zinc-400" /><input className={inputClass + " pl-9"} placeholder="Search subject or course code..." value={query} onChange={(e) => setQuery(e.target.value)} /></div>
                 <select className={inputClass} value={yearFilter} onChange={(e) => setYearFilter(e.target.value)}>{years.map((year) => <option key={year.value} value={year.value}>{year.label}</option>)}</select>
                 <select className={inputClass} value={dayFilter} onChange={(e) => setDayFilter(e.target.value)}><option value="all">All exam days</option>{days.map((day) => <option key={day} value={day}>{dayLabel(day)}</option>)}</select>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{visibleExams.length} matching subjects · {Math.max(0, 7 - selectedIds.length)} selections left</span><button type="button" onClick={() => setSelectedIds((current) => Array.from(new Set([...current, ...visibleExams.map((exam) => exam.id)])).slice(0, 7))} className="text-xs font-bold text-violet-700 hover:text-violet-900">Select all visible</button></div>
+              <div className="mt-3 flex items-center justify-between gap-2"><span className="text-xs text-zinc-400">{visibleExams.length} matching subjects · {Math.max(0, selectedLimit - selectedIds.length)} selections left</span><button type="button" onClick={() => setSelectedIds((current) => {
+                  const combined = Array.from(new Set([...current, ...visibleExams.map((exam) => exam.id)]));
+                  const limit = getSelectionLimit(combined, exams);
+                  const communityId = combined.find((id) =>
+                    exams.some((exam) => exam.id === id && isCommunityIssuesSubject(exam.courseName))
+                  );
+                  if (!communityId) return combined.slice(0, limit);
+                  const others = combined.filter((id) => id !== communityId).slice(0, limit - 1);
+                  return [...others, communityId];
+                })} className="text-xs font-bold text-violet-700 hover:text-violet-900">Select all visible</button></div>
               <div className="mt-3 divide-y divide-zinc-100">
                 {visibleExams.map((exam) => {
                   const checked = selectedIds.includes(exam.id);
