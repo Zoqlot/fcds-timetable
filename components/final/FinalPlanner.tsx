@@ -377,10 +377,7 @@ export default function FinalPlanner({ sessionId, sessionName, exams }: Props) {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <button type="button" onClick={() => chooseQuote(-1)} className={secondaryClass}>Previous quote</button>
-            <button type="button" onClick={() => {
-              setFooter(getNextMotivationalQuote(sessionId, footer));
-              setCustomQuote("");
-            }} className={secondaryClass}>Next quote</button>
+            <button type="button" onClick={() => chooseQuote(1)} className={secondaryClass}>Next quote</button>
           </div>
           <p className="text-[11px] leading-5 text-zinc-400">Browse all 20 built-in quotes. The live preview and downloaded JPG use the quote shown above.</p>
           <Field label="Or write your own quote">
