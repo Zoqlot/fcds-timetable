@@ -21,7 +21,7 @@ export default function Home() {
           </p>
         </div>
 
-        <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-6 pt-4 max-w-5xl mx-auto">
+        <div className="grid md:grid-cols-2 xl:grid-cols-4 gap-6 pt-4 max-w-6xl mx-auto">
           <Card className="group hover:border-violet-300 hover:shadow-2xl hover:shadow-violet-200/50 transition-all duration-500 bg-white/60 backdrop-blur-sm border-2 rounded-3xl">
             <CardContent className="p-8 flex flex-col items-center space-y-4">
               <div className="p-4 bg-violet-100 rounded-full group-hover:bg-violet-600 group-hover:scale-110 transition-all duration-300 text-violet-600 group-hover:text-white">
@@ -68,6 +68,23 @@ export default function Home() {
               <Link href="/midterm" className="w-full pt-4">
                 <Button className="w-full h-12 rounded-xl bg-emerald-600 font-bold text-md text-white transition-all hover:bg-emerald-700" size="lg">
                   Build My Midterm Timetable
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          <Card className="group hover:border-sky-300 hover:shadow-2xl hover:shadow-sky-200/50 transition-all duration-500 bg-white/60 backdrop-blur-sm border-2 rounded-3xl">
+            <CardContent className="p-8 flex flex-col items-center space-y-4">
+              <div className="p-4 bg-sky-100 rounded-full group-hover:bg-sky-600 group-hover:scale-110 transition-all duration-300 text-sky-600 group-hover:text-white">
+                <CalendarDays className="h-8 w-8" />
+              </div>
+              <h2 className="text-2xl font-bold text-zinc-800">Final Exam Planner</h2>
+              <p className="text-zinc-500 text-center font-medium">
+                Choose your finals, customize every detail, and download your personal timetable as a JPG.
+              </p>
+              <Link href="/final" className="w-full pt-4">
+                <Button className="w-full h-12 rounded-xl bg-sky-600 font-bold text-md text-white transition-all hover:bg-sky-700" size="lg">
+                  Build My Final Timetable
                 </Button>
               </Link>
             </CardContent>
