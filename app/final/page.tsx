@@ -56,7 +56,14 @@ export default async function FinalPage() {
       id: exam.id,
       subjectId: subject.id,
       courseCode: subject.course_code ?? "",
-      courseName: subject.course_name ?? "Unnamed subject",
+      // Canonicalize the legacy course label at the data boundary so every
+      // UI surface and the exported timetable consistently show the new name.
+      courseName: (() => {
+        const name = subject.course_name ?? "Unnamed subject";
+        return /societal\\s+issues?/i.test(name) || /community\\s+issues?/i.test(name)
+          ? "Community Issues"
+          : name;
+      })(),
       yearLevel: subject.year_level ?? null,
       date: String(exam.exam_date).slice(0, 10),
       startTime: String(exam.start_time).slice(0, 5),
